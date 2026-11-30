@@ -86,7 +86,7 @@ body:not(.own) #del,body:not(.own) #share{display:none!important}
 <div id="empty">Cole uma imagem (Ctrl+V), arraste arquivos aqui ou clique em “+ Nota”. Depois clique no alfinete de duas cartas para ligá-las com barbante.</div>
 <div id="zoom"><button class="b" id="zo" aria-label="Diminuir zoom">−</button><button class="b" id="zr" aria-label="Centralizar">⌂</button><button class="b" id="zi" aria-label="Aumentar zoom">+</button></div>
 <div id="home"><div class="wrap"><h2>Quadros de Investigação</h2><p id="mode"></p>
-<div class="new" id="lg"><input id="au" placeholder="Seu nome" maxlength="30"><input id="pw" type="password" placeholder="Senha (se o nome for novo, cria a conta)"><button class="b" id="in">Entrar</button></div>
+<div class="new" id="lg"><input id="au" placeholder="Seu nome" maxlength="30"><input id="pw" type="password" placeholder="Senha"><button class="b" id="in">Entrar</button><button class="b" id="cr">Criar conta</button></div>
 <div class="new" id="nw" hidden><span id="who" style="color:var(--ink);align-self:center"></span><input id="bn" placeholder="Nome do novo quadro" maxlength="50"><button class="b" id="mk">Criar quadro</button><button class="b" id="out">Sair</button></div>
 <div id="list"></div></div></div>
 <div id="toast"></div>
@@ -267,14 +267,14 @@ const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().en
 const isOwn=(m,id)=>(!!me&&m.ok===me.key)||(!m.ok&&mineIds().includes(id));
 const can=(m,id)=>isOwn(m,id)||!!(me&&m.eds&&m.eds[me.key]);
 function ui(){$('#lg').hidden=!!me;$('#nw').hidden=!me;$('#who').textContent=me?'Olá, '+me.name:''}
-async function login(name,pass){
+async function login(name,pass,create){
   name=name.trim();if(!name||!pass)return say('Digite seu nome e uma senha.');
-  const key=ukey(name),h=await sha(key+':'+pass);let u;
+  let key,h,u;try{key=ukey(name);h=await sha(key+':'+pass)}catch(e){return say('Este navegador bloqueou a criptografia. Abra o site por https.')}
   try{u=await api.get('/users/'+key)}catch(e){return say('Falha ao conectar ao banco de dados.')}
-  if(u&&u.h!==h)return say('Senha incorreta para este nome.');
+  if(create&&u)return say('Esse nome já está em uso. Escolha outro ou clique em Entrar.');if(!create&&!u)return say('Esse nome ainda não existe. Clique em Criar conta.');if(u&&u.h!==h)return say('Senha incorreta para este nome.');
   if(!u){try{await api.put('/users/'+key,{name,h})}catch(e){return say('Falha ao criar a conta.')};say('Conta criada. Guarde sua senha.')}
   me={name:u?u.name:name,key};localStorage.setItem('qi:me',JSON.stringify({key,h}));$('#pw').value='';ui();home()}
-$('#in').onclick=()=>login($('#au').value,$('#pw').value);
+$('#in').onclick=()=>login($('#au').value,$('#pw').value,false);$('#cr').onclick=()=>login($('#au').value,$('#pw').value,true);
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#in').click()};
 $('#out').onclick=()=>{me=null;localStorage.removeItem('qi:me');ui();home()};
 $('#share').onclick=async()=>{
