@@ -279,11 +279,15 @@ $('#png').onclick=async()=>{
 // COLE AQUI a URL do seu Firebase Realtime Database, sem barra no final. Exemplo: https://meu-projeto-default-rtdb.firebaseio.com
 const DB='https://teste-5cf56-default-rtdb.firebaseio.com';
 const LD=()=>JSON.parse(localStorage.getItem('qi:db')||'{}'),ks=p=>p.split('/').filter(Boolean);
+let tok=null,rt=null,skey=null,uid0=null;
+// COLE AQUI a Web API Key (Configurações do projeto > Geral > Chave de API da Web)
+const APIKEY='COLE_AQUI_A_WEB_API_KEY';
+const U=p=>DB+p+'.json'+(tok?'?auth='+tok:'');
 const api={
- async get(p){if(DB){const r=await fetch(DB+p+'.json');if(!r.ok)throw 0;return r.json()}return ks(p).reduce((o,k)=>o&&o[k],LD())??null},
- async put(p,v){if(DB){const r=await fetch(DB+p+'.json',{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0;return}
+ async get(p){if(DB){const r=await fetch(U(p));if(!r.ok)throw 0;return r.json()}return ks(p).reduce((o,k)=>o&&o[k],LD())??null},
+ async put(p,v){if(DB){const r=await fetch(U(p),{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0;return}
   const d=LD(),a=ks(p),l=a.pop();let o=d;a.forEach(k=>o=o[k]=o[k]||{});if(v===null)delete o[l];else o[l]=v;localStorage.setItem('qi:db',JSON.stringify(d))},
- async patch(p,v){if(DB){const r=await fetch(DB+p+'.json',{method:'PATCH',body:JSON.stringify(v)});if(!r.ok)throw 0;return}for(const k in v)await api.put(p+'/'+k,v[k])},
+ async patch(p,v){if(DB){const r=await fetch(U(p),{method:'PATCH',body:JSON.stringify(v)});if(!r.ok)throw 0;return}for(const k in v)await api.put(p+'/'+k,v[k])},
  del(p){return api.put(p,null)}};
 let cur=null,metas={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -310,7 +314,7 @@ $('#mk').onclick=async()=>{
   if(!me)return say('Entre primeiro.');if(!name)return say('Dê um nome ao quadro.');
   
   let m;try{m=await api.get('/meta')||{}}catch(e){return say('Falha ao conectar ao banco de dados.')}
-  const n=Math.max(0,...Object.values(m).map(b=>b.n||0))+1,id=uid()+uid(),meta={n,name,author,ok:me.key,ts:Date.now(),cards:0};
+  const n=Math.max(0,...Object.values(m).map(b=>b.n||0))+1,id=uid()+uid(),meta={n,name,author,ok:me.uid,ts:Date.now(),cards:0};
   try{await api.put('/meta/'+id,meta);await api.put('/board/'+id,{cards:{},links:{}})}catch(e){return say('Falha ao criar o quadro.')}
   localStorage.setItem('qi:mine',JSON.stringify([...mineIds(),id]));$('#bn').value='';open(id,meta)};
 $('#del').onclick=async()=>{if(cur&&cur.mine&&confirm('Excluir este quadro para todos?')){try{await api.del('/meta/'+cur.id);await api.del('/board/'+cur.id);home()}catch(e){say('Falha ao excluir.')}}};
@@ -333,12 +337,14 @@ function applyM(type,path,data){
     else{const t=o[l]=o[l]||{};for(const k in data)data[k]===null?delete t[k]:t[k]=data[k]}}
   norm()}
 function stop(){if(es){es.close();es=null}}
+function sse(id){if(es)es.close();es=new EventSource(U('/board/'+id));
+  ['put','patch'].forEach(t=>es.addEventListener(t,e=>{const m=JSON.parse(e.data);applyM(t,m.path,m.data);reconcile()}));
+  es.addEventListener('auth_revoked',()=>renew().then(()=>cur&&sse(cur.id)))}
 function listen(id){
   stop();M={};norm();sh={};shl={};gone.clear();goneL.clear();
   if(!DB){api.get('/board/'+id).then(d=>{M=d||{};norm();reconcile()});return}
-  es=new EventSource(DB+'/board/'+id+'.json');
-  ['put','patch'].forEach(t=>es.addEventListener(t,e=>{const m=JSON.parse(e.data);applyM(t,m.path,m.data);reconcile()}))}
-function leave(){stop();if(cur&&DB)fetch(DB+'/board/'+cur.id+'/pres/'+sid+'.json',{method:'DELETE',keepalive:true}).catch(()=>{})}
+  sse(id)}
+function leave(){stop();if(cur&&DB)fetch(U('/board/'+cur.id+'/pres/'+sid),{method:'DELETE',keepalive:true}).catch(()=>{})}
 addEventListener('pagehide',leave);
 function reconcile(){
   const af=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.card'),ids=new Set(Object.keys(M.cards));
@@ -395,32 +401,37 @@ let me=null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const ukey=n=>hex(new TextEncoder().encode(n.trim().toLowerCase()));
 const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
-const isOwn=(m,id)=>(!!me&&m.ok===me.key)||(!m.ok&&mineIds().includes(id));
-const can=(m,id)=>isOwn(m,id)||!!(me&&m.eds&&m.eds[me.key]);
+const isOwn=(m,id)=>!!me&&m.ok===me.uid;
+const can=(m,id)=>isOwn(m,id)||!!(me&&m.eds&&m.eds[me.uid]);
 function ui(){$('#lg').hidden=!!me;$('#nw').hidden=!me;$('#who').textContent=me?'Olá, '+me.name:''}
+function saveSess(){localStorage.setItem('qi:me',JSON.stringify({key:skey,rt,uid:uid0}))}
+async function renew(){if(!rt)return;try{const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+APIKEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(rt)}),d=await r.json();if(r.ok){tok=d.id_token;rt=d.refresh_token;uid0=d.user_id;saveSess()}}catch(e){}}
+setInterval(async()=>{if(!tok)return;await renew();if(cur&&es)sse(cur.id)},45*60000);
+async function authCall(ep,body){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+ep+'?key='+APIKEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,returnSecureToken:true})}),d=await r.json();if(!r.ok)throw(d.error&&d.error.message)||'ERR';return d}
 async function login(name,pass,create){
   name=name.trim();if(!name||!pass)return say('Digite seu nome e uma senha.');
-  let key,h,u;try{key=ukey(name);h=await sha(key+':'+pass)}catch(e){return say('Este navegador bloqueou a criptografia. Abra o site por https.')}
-  try{u=await api.get('/users/'+key)}catch(e){return say('Falha ao conectar ao banco de dados.')}
-  if(create&&u)return say('Esse nome já está em uso. Escolha outro ou clique em Entrar.');if(!create&&!u)return say('Esse nome ainda não existe. Clique em Criar conta.');if(u&&u.h!==h)return say('Senha incorreta para este nome.');
-  if(!u){try{await api.put('/users/'+key,{name,h})}catch(e){return say('Falha ao criar a conta.')};say('Conta criada. Guarde sua senha.')}
-  me={name:u?u.name:name,key};localStorage.setItem('qi:me',JSON.stringify({key,h}));$('#pw').value='';ui();go()}
+  if(APIKEY.startsWith('COLE'))return say('Falta colar a Web API Key no arquivo.');
+  if(pass.length<6)return say('A senha precisa ter pelo menos 6 caracteres.');
+  let key,d;try{key=ukey(name);const email=(await sha(key)).slice(0,40)+'@quadro.app';d=await authCall(create?'signUp':'signInWithPassword',{email,password:pass})}
+  catch(m){m=String(m);return say(m.includes('EMAIL_EXISTS')?'Esse nome já está em uso. Escolha outro ou clique em Entrar.':/INVALID|NOT_FOUND|PASSWORD/.test(m)?'Nome ou senha incorretos (ou a conta ainda não existe).':'Falha ao conectar. Confira a chave e se o login por e-mail/senha está ativo.')}
+  tok=d.idToken;rt=d.refreshToken;uid0=d.localId;skey=key;saveSess();let nm=name;
+  try{if(create){await api.put('/names/'+key,{uid:uid0,name});say('Conta criada. Guarde sua senha.')}else{const u=await api.get('/names/'+key);if(u&&u.name)nm=u.name}}catch(e){}
+  me={name:nm,key,uid:uid0};$('#pw').value='';ui();go()}
 $('#in').onclick=()=>login($('#au').value,$('#pw').value,false);$('#cr').onclick=()=>login($('#au').value,$('#pw').value,true);
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#in').click()};
-$('#out').onclick=()=>{me=null;localStorage.removeItem('qi:me');ui();home()};
+$('#out').onclick=()=>{me=null;tok=rt=null;localStorage.removeItem('qi:me');ui();home()};
 $('#share').onclick=async()=>{
   const eds=cur.eds||{},n=prompt('Quem pode editar agora: '+(Object.values(eds).join(', ')||'ninguém')+'.\nDigite um nome para dar acesso (digite de novo para remover):');
-  if(!n||!n.trim())return;const k=ukey(n);if(k===cur.ok)return say('Esse é o dono do quadro.');
-  try{if(eds[k]){await api.del('/meta/'+cur.id+'/eds/'+k);delete eds[k];say('Acesso removido.')}
-    else{await api.put('/meta/'+cur.id+'/eds/'+k,n.trim());eds[k]=n.trim();say(n.trim()+' agora pode editar este quadro.')}
+  if(!n||!n.trim())return;let u;try{u=await api.get('/names/'+ukey(n))}catch(e){return say('Falha ao buscar o nome.')}
+  if(!u)return say('Esse nome não tem conta.');if(u.uid===cur.ok)return say('Esse é o dono do quadro.');
+  try{if(eds[u.uid]){await api.del('/meta/'+cur.id+'/eds/'+u.uid);delete eds[u.uid];say('Acesso removido.')}
+    else{await api.put('/meta/'+cur.id+'/eds/'+u.uid,u.name);eds[u.uid]=u.name;say(u.name+' agora pode editar este quadro.')}
     cur.eds=eds}catch(e){say('Falha ao atualizar o acesso.')}};
 async function go(){if(me&&location.hash.startsWith('#q')){try{const id=location.hash.slice(2),m=await api.get('/meta/'+id);if(m)return open(id,m)}catch(e){}}home()}
 async function start(){
-  try{const q=JSON.parse(localStorage.getItem('qi:me')||'null');if(q&&q.h){const u=await api.get('/users/'+q.key);if(u&&u.h===q.h)me={name:u.name,key:q.key}}}catch(e){}
-  ui();
-  $('#mode').textContent=DB?'Entre com seu nome e senha para ver e criar quadros. Sem conta não é possível ver nada.':'Modo de teste: os quadros ficam só neste navegador. Configure o Firebase no arquivo para compartilhar com todos.';
-  return go();
-  home()}
+  try{const q=JSON.parse(localStorage.getItem('qi:me')||'null');if(q&&q.rt){rt=q.rt;skey=q.key;await renew();if(tok){const u=await api.get('/names/'+q.key);me={name:u?u.name:'',key:q.key,uid:uid0}}}}catch(e){}
+  ui();$('#mode').textContent='Entre com seu nome e senha. Todos veem os quadros; só o dono e quem ele autorizar edita.';
+  return go()}
 applyView();start();
 </script>
 </body>
