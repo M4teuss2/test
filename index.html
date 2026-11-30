@@ -322,7 +322,7 @@ function flush(){
   S.links.forEach(l=>{if(!l.id)l.id=uid();const j=JSON.stringify(l);if(shl[l.id]!==j){W('put',B+'/links/'+l.id,l);shl[l.id]=j;goneL.delete(l.id)}});
   Object.keys(shl).forEach(id=>{if(!S.links.some(l=>l.id===id)){W('del',B+'/links/'+id);delete shl[id];goneL.add(id)}});
   if(cnt!==S.cards.length){cnt=S.cards.length;W('put','/meta/'+cur.id+'/cards',cnt)}}
-function showPres(){if(!cur)return;const n=[...new Set(Object.entries(M.pres||{}).filter(([k,p])=>k!==sid&&Date.now()-p.t<60000).map(([k,p])=>p.n))];$('#on').textContent=n.length?'● online: '+n.join(', '):''}
+function showPres(){if(!cur)return;const n=[...new Set(Object.entries(M.pres||{}).filter(([k,p])=>k!==sid&&Date.now()-p.t<60000&&p.n&&p.n!=='Visitante').map(([k,p])=>p.n))];$('#on').textContent=n.length?'● online: '+n.join(', '):''}
 function beat(){if(cur)W('put','/board/'+cur.id+'/pres/'+sid,{n:me?me.name:(localStorage.getItem('qi:guest')||'Visitante'),t:Date.now()})}
 setInterval(()=>{beat();showPres()},15000);
 /* contas por nome */
