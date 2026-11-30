@@ -236,12 +236,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const arr=x=>Array.isArray(x)?x:Object.values(x||{});
 const mineIds=()=>JSON.parse(localStorage.getItem('qi:mine')||'[]');
 async function home(){
-  leave();cur=null;history.replaceState(null,'',location.pathname+location.search);document.body.classList.add('home');
-  const L=$('#list');L.textContent='Carregando…';
+  leave();cur=null;if(me)history.replaceState(null,'',location.pathname+location.search);document.body.classList.add('home');
+  const L=$('#list');if(!me){L.textContent='Entre ou crie uma conta para ver os quadros.';return}L.textContent='Carregando…';
   try{metas=await api.get('/meta')||{}}catch(e){L.textContent='Não consegui carregar os quadros. Confira a URL do Firebase e as regras do banco.';return}
   const a=Object.entries(metas).sort((x,y)=>y[1].n-x[1].n);
   L.innerHTML=a.length?a.map(([id,b])=>'<button class="row" data-id="'+id+'"><b>#'+b.n+'</b><span>'+esc(b.name)+'</span><i>por '+esc(b.author)+' · '+new Date(b.ts).toLocaleDateString('pt-BR')+' · '+(b.cards||0)+' cartas'+(can(b,id)?(isOwn(b,id)?' · seu quadro':' · você edita'):'')+'</i></button>').join(''):'Nenhum quadro ainda. Crie o primeiro!'}
 async function open(id,meta){
+  if(!me)return say('Entre com sua conta para ver os quadros.');
   await migrate(id);
   cur={id,...meta,mine:can(meta,id)};
   S={cards:[],links:[],v:{x:0,y:0,s:1}};hist=[];fut=[];linking=null;fitted=0;cnt=-1;
@@ -322,7 +323,7 @@ function flush(){
   Object.keys(shl).forEach(id=>{if(!S.links.some(l=>l.id===id)){W('del',B+'/links/'+id);delete shl[id];goneL.add(id)}});
   if(cnt!==S.cards.length){cnt=S.cards.length;W('put','/meta/'+cur.id+'/cards',cnt)}}
 function showPres(){if(!cur)return;const n=[...new Set(Object.entries(M.pres||{}).filter(([k,p])=>k!==sid&&Date.now()-p.t<60000).map(([k,p])=>p.n))];$('#on').textContent=n.length?'● online: '+n.join(', '):''}
-function beat(){if(cur)W('put','/board/'+cur.id+'/pres/'+sid,{n:me?me.name:'Visitante',t:Date.now()})}
+function beat(){if(cur)W('put','/board/'+cur.id+'/pres/'+sid,{n:me?me.name:(localStorage.getItem('qi:guest')||'Visitante'),t:Date.now()})}
 setInterval(()=>{beat();showPres()},15000);
 /* contas por nome */
 let me=null;
@@ -338,7 +339,7 @@ async function login(name,pass,create){
   try{u=await api.get('/users/'+key)}catch(e){return say('Falha ao conectar ao banco de dados.')}
   if(create&&u)return say('Esse nome já está em uso. Escolha outro ou clique em Entrar.');if(!create&&!u)return say('Esse nome ainda não existe. Clique em Criar conta.');if(u&&u.h!==h)return say('Senha incorreta para este nome.');
   if(!u){try{await api.put('/users/'+key,{name,h})}catch(e){return say('Falha ao criar a conta.')};say('Conta criada. Guarde sua senha.')}
-  me={name:u?u.name:name,key};localStorage.setItem('qi:me',JSON.stringify({key,h}));$('#pw').value='';ui();home()}
+  me={name:u?u.name:name,key};localStorage.setItem('qi:me',JSON.stringify({key,h}));$('#pw').value='';ui();go()}
 $('#in').onclick=()=>login($('#au').value,$('#pw').value,false);$('#cr').onclick=()=>login($('#au').value,$('#pw').value,true);
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#in').click()};
 $('#out').onclick=()=>{me=null;localStorage.removeItem('qi:me');ui();home()};
@@ -348,11 +349,12 @@ $('#share').onclick=async()=>{
   try{if(eds[k]){await api.del('/meta/'+cur.id+'/eds/'+k);delete eds[k];say('Acesso removido.')}
     else{await api.put('/meta/'+cur.id+'/eds/'+k,n.trim());eds[k]=n.trim();say(n.trim()+' agora pode editar este quadro.')}
     cur.eds=eds}catch(e){say('Falha ao atualizar o acesso.')}};
+async function go(){if(me&&location.hash.startsWith('#q')){try{const id=location.hash.slice(2),m=await api.get('/meta/'+id);if(m)return open(id,m)}catch(e){}}home()}
 async function start(){
   try{const q=JSON.parse(localStorage.getItem('qi:me')||'null');if(q&&q.h){const u=await api.get('/users/'+q.key);if(u&&u.h===q.h)me={name:u.name,key:q.key}}}catch(e){}
   ui();
-  $('#mode').textContent=DB?'Todos os quadros são públicos para leitura. Entre com seu nome e senha para criar e editar.':'Modo de teste: os quadros ficam só neste navegador. Configure o Firebase no arquivo para compartilhar com todos.';
-  if(location.hash.startsWith('#q')){try{const id=location.hash.slice(2),m=await api.get('/meta/'+id);if(m)return open(id,m)}catch(e){}}
+  $('#mode').textContent=DB?'Entre com seu nome e senha para ver e criar quadros. Sem conta não é possível ver nada.':'Modo de teste: os quadros ficam só neste navegador. Configure o Firebase no arquivo para compartilhar com todos.';
+  return go();
   home()}
 applyView();start();
 </script>
