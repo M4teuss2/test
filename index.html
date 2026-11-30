@@ -281,7 +281,7 @@ const DB='https://teste-5cf56-default-rtdb.firebaseio.com';
 const LD=()=>JSON.parse(localStorage.getItem('qi:db')||'{}'),ks=p=>p.split('/').filter(Boolean);
 let tok=null,rt=null,skey=null,uid0=null;
 // COLE AQUI a Web API Key (Configurações do projeto > Geral > Chave de API da Web)
-const APIKEY='COLE_AQUI_A_WEB_API_KEY';
+const APIKEY='AIzaSyBhAdwjKLwu7R0_7yICoWyteVfftqpspsE';
 const U=p=>DB+p+'.json'+(tok?'?auth='+tok:'');
 const api={
  async get(p){if(DB){const r=await fetch(U(p));if(!r.ok)throw 0;return r.json()}return ks(p).reduce((o,k)=>o&&o[k],LD())??null},
