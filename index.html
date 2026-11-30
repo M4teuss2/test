@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quadro de Investigação</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--wood:#2b1d14;--ink:#f3e6cf;--btn:#4a3424;--btn-h:#6a4a33;color-scheme:light dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--wood:#1d130d;--btn:#3a281b}}
+:root[data-theme="dark"]{--wood:#1d130d;--btn:#3a281b}
+html,body{height:100%;margin:0;overflow:hidden;background:#8a5f3b;font-family:'Special Elite',Georgia,serif}
+#board{position:fixed;inset:0;touch-action:none;cursor:grab;
+background-color:#a8794c;
+background-image:radial-gradient(circle at 20% 30%,rgba(60,35,15,.35) 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,rgba(255,225,170,.35) 0 2px,transparent 3px),radial-gradient(circle at 45% 85%,rgba(60,35,15,.3) 0 1.5px,transparent 2.5px),radial-gradient(circle at 88% 15%,rgba(255,225,170,.3) 0 1.5px,transparent 2.5px);
+background-size:220px 220px}
+#board:active{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#strings{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:1000000000}
+.sh{stroke:rgba(0,0,0,.3);stroke-width:5;fill:none;transform:translate(2px,5px)}
+.st{stroke:#b3121a;stroke-width:3;fill:none;stroke-linecap:round}
+.hit{stroke:transparent;stroke-width:16;fill:none;pointer-events:stroke;cursor:pointer}
+.card{position:absolute;box-shadow:0 8px 16px rgba(0,0,0,.35);cursor:grab;user-select:none;-webkit-user-select:none;box-sizing:border-box}
+.card.img{background:#faf7ef;padding:10px 10px 8px}
+.card.img img{display:block;width:100%;height:auto;pointer-events:none}
+.card.note{padding:24px 14px 16px;min-height:110px}
+.txt{font-family:'Caveat',cursive;font-size:22px;line-height:1.1;color:#2a2118;min-height:1.2em;outline:none;white-space:pre-wrap;word-break:break-word;cursor:text;user-select:text;-webkit-user-select:text;padding:6px 2px 0}
+.txt:empty:before{content:attr(data-ph);opacity:.4}
+.pin{position:absolute;left:50%;top:-9px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a8a,#b3121a 60%,#6d0a0f);box-shadow:0 3px 4px rgba(0,0,0,.5);cursor:pointer;z-index:2;transition:transform .12s}
+.pin:hover,.card.lk .pin{transform:scale(1.4);outline:2px solid #fff}
+.x{position:absolute;top:-11px;right:-11px;width:24px;height:24px;border-radius:50%;border:0;background:#222;color:#fff;font-size:16px;line-height:1;cursor:pointer;display:none;z-index:3}
+.card:hover .x{display:block}
+.rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,rgba(0,0,0,.3) 50%)}
+#bar{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--wood);color:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.4);z-index:2000000000;box-sizing:border-box}
+#bar h1{font-size:17px;margin:0 8px 0 0;font-weight:400}
+button.b,label.b{font:inherit;font-size:14px;background:var(--btn);color:var(--ink);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:7px 11px;cursor:pointer}
+button.b:hover,label.b:hover{background:var(--btn-h)}
+button.b:focus-visible,label.b:focus-visible{outline:2px solid #ffd27a}
+#tip{font-size:12px;opacity:.7;margin-left:auto}
+#zoom{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;z-index:2000000000}
+#empty{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,86vw);background:#f7e68a;padding:22px;box-shadow:0 8px 18px rgba(0,0,0,.35);font-family:'Caveat',cursive;font-size:23px;line-height:1.15;color:#2a2118;pointer-events:none;rotate:-2deg}
+#toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:2000000001;max-width:86vw}
+#toast.on{opacity:1}
+.card.tag{background:#e9d9b4;padding:16px 14px 10px;border-radius:2px 18px 18px 2px;min-height:60px}
+.card.news{background:#e8e4d8;padding:22px 12px 12px;filter:sepia(.25);min-height:100px}
+.card.news .txt{font-family:'Special Elite',serif;font-size:14px;line-height:1.35;text-align:justify}
+.card.file{background:#fffdf5 repeating-linear-gradient(transparent 0 23px,#9ec3e6 23px 24px);padding:12px;border-top:22px solid #c9a86a;min-height:130px}
+.card.file .txt{line-height:24px;font-size:21px;padding-top:0}
+.tb{position:absolute;top:-11px;display:none;width:24px;height:24px;border-radius:50%;border:0;background:#222;color:#fff;font-size:13px;line-height:1;cursor:pointer;z-index:3}
+.card:hover .tb{display:block}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
+.sw.on{border-color:#fff;transform:scale(1.2)}
+select.b{padding:6px 8px}
+.tb.rot{cursor:grab;touch-action:none}
+.pic{display:block;width:100%;height:auto;margin-bottom:6px;pointer-events:auto}
+#home{position:fixed;inset:0;overflow:auto;background:#8a5f3b;padding:calc(20px + env(safe-area-inset-top,0px)) 14px 30px;box-sizing:border-box;z-index:2000000002;color:#2a2118}
+#home .wrap{max-width:720px;margin:0 auto}
+#home h2{font-weight:400;font-size:28px;color:var(--ink);margin:0 0 6px}
+#mode{color:var(--ink);opacity:.9;font-size:13px;margin:0 0 14px}
+.new{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.new input{flex:1 1 160px;font:inherit;padding:9px;border:1px solid rgba(0,0,0,.3);border-radius:6px;background:#faf7ef;color:#2a2118}
+.row{display:grid;grid-template-columns:64px 1fr;text-align:left;width:100%;font:inherit;background:#faf7ef;border:0;border-left:6px solid #b3121a;padding:10px 12px;margin-bottom:8px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.3);color:#2a2118}
+.row b{font-size:24px;grid-row:span 2;font-weight:400}.row span{font-size:18px}.row i{font-size:12px;opacity:.7;font-style:normal}
+#list{color:var(--ink)}
+body.home #board,body.home #bar,body.home #zoom,body.home #empty{display:none}
+body:not(.home) #home{display:none}
+body.ro label.b,body.ro #kind,body.ro #addNote,body.ro #un,body.ro #re,body.ro #sws,body.ro #clr,body.ro #del,body.ro #empty{display:none!important}
+body.ro .tb,body.ro .x,body.ro .rs,body.ro .pin{display:none!important}
+body.ro .card{cursor:default}
+[hidden]{display:none!important}
+body:not(.own) #del,body:not(.own) #share{display:none!important}
+@media (max-width:640px){#tip{display:none}}
+</style>
+</head>
+<body class="home">
+<div id="bar">
+  <button class="b" id="back">← Quadros</button><h1 id="ttl">Quadro</h1>
+  <select class="b" id="kind" title="Tipo de carta"><option value="note">Nota (post-it)</option><option value="news">Recorte de jornal</option><option value="file">Ficha</option><option value="tag">Etiqueta</option></select><button class="b" id="addNote">+ Adicionar</button>
+  <label class="b">+ Imagem<input id="file" type="file" accept="image/*" multiple hidden></label>
+  <button class="b" id="exp">Exportar</button>
+  <label class="b">Importar<input id="imp" type="file" accept=".json,application/json" hidden></label>
+  <button class="b" id="png">PNG</button><button class="b" id="un" title="Desfazer (Ctrl+Z)">↶</button><button class="b" id="re" title="Refazer (Ctrl+Y)">↷</button><button class="b" id="fit">Ajustar</button><span id="sws" style="display:flex;gap:5px"></span><button class="b" id="clr">Limpar</button><button class="b" id="del">Excluir quadro</button><button class="b" id="share">Compartilhar</button>
+  <span id="tip">Cole imagens com Ctrl+V · clique em dois alfinetes para ligar</span>
+</div>
+<div id="board"><div id="world"><svg id="strings" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+<div id="empty">Cole uma imagem (Ctrl+V), arraste arquivos aqui ou clique em “+ Nota”. Depois clique no alfinete de duas cartas para ligá-las com barbante.</div>
+<div id="zoom"><button class="b" id="zo" aria-label="Diminuir zoom">−</button><button class="b" id="zr" aria-label="Centralizar">⌂</button><button class="b" id="zi" aria-label="Aumentar zoom">+</button></div>
+<div id="home"><div class="wrap"><h2>Quadros de Investigação</h2><p id="mode"></p>
+<div class="new" id="lg"><input id="au" placeholder="Seu nome" maxlength="30"><input id="pw" type="password" placeholder="Senha (se o nome for novo, cria a conta)"><button class="b" id="in">Entrar</button></div>
+<div class="new" id="nw" hidden><span id="who" style="color:var(--ink);align-self:center"></span><input id="bn" placeholder="Nome do novo quadro" maxlength="50"><button class="b" id="mk">Criar quadro</button><button class="b" id="out">Sair</button></div>
+<div id="list"></div></div></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const board=$('#board'),world=$('#world'),svg=$('#strings'),toast=$('#toast');
+const KEY='quadro-investigacao-v1',COLORS=['#f7e68a','#f4b6b6','#b8dcf0','#c8e6b0','#f6cf9b'];
+let S={cards:[],links:[],v:{x:0,y:0,s:1}},z=1,linking=null,drag=null;
+const uid=()=>Math.random().toString(36).slice(2,9);
+function say(m){toast.textContent=m;toast.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>toast.classList.remove('on'),3200)}
+function save(){clearTimeout(save.t);if(!cur||!cur.mine)return;save.t=setTimeout(async()=>{try{await api.put('/data/'+cur.id,S);await api.put('/meta/'+cur.id+'/cards',S.cards.length)}catch(e){say('Não foi possível salvar. Use Exportar para guardar o quadro.')}},800)}
+function applyView(){const v=S.v;world.style.transform='translate('+v.x+'px,'+v.y+'px) scale('+v.s+')';board.style.backgroundPosition=v.x+'px '+v.y+'px';board.style.backgroundSize=(220*v.s)+'px '+(220*v.s)+'px'}
+function pos(d,c){d.style.left=c.x+'px';d.style.top=c.y+'px';d.style.width=c.w+'px';d.style.transform='rotate('+c.r+'deg)';d.style.zIndex=c.z||1}
+function mk(c){
+  const d=document.createElement('div');d.className='card '+c.t+(linking===c.id?' lk':'');d.dataset.id=c.id;pos(d,c);
+  d.innerHTML='<div class="pin" title="Ligar com barbante"></div><button class="x" title="Excluir">×</button><button class="tb dup" style="left:-11px" title="Duplicar">⧉</button><button class="tb rot" style="left:17px" title="Segure e arraste para girar (Shift = passos de 15°)">↻</button>'+(c.t==='note'?'<button class="tb cc" style="right:17px" title="Trocar cor">◐</button>':'')+
+    (c.t==='img'?'<img alt="" draggable="false"><div class="txt" contenteditable="true" data-ph="Legenda…"></div>':'<div class="txt" contenteditable="true" data-ph="Escreva aqui…"></div>')+'<div class="rs"></div>';
+  if(c.t==='img')d.querySelector('img').src=c.src;else if(c.t==='note')d.style.background=c.col;
+  if(c.pic&&c.t!=='img'){const p=new Image();p.className='pic';p.draggable=false;p.title='Duplo clique para remover a imagem';p.src=c.pic;p.ondblclick=()=>{commit();delete c.pic;renderCards();save()};d.insertBefore(p,d.querySelector('.txt'))}
+  const t=d.querySelector('.txt');t.textContent=c.text||'';t.oninput=()=>{c.text=t.innerText;save()};t.contentEditable=!document.body.classList.contains('ro');
+  return d}
+function renderCards(){S.cards.forEach(c=>{if(c.src)srcs[c.id]=c.src;if(c.pic)srcs['p'+c.id]=c.pic});world.querySelectorAll('.card').forEach(n=>n.remove());S.cards.forEach(c=>world.appendChild(mk(c)));drawStrings();$('#empty').hidden=S.cards.length>0}
+function mark(){world.querySelectorAll('.card').forEach(n=>n.classList.toggle('lk',n.dataset.id===linking))}
+function drawStrings(){
+  svg.innerHTML=S.links.map((l,i)=>{
+    const a=S.cards.find(c=>c.id===l.a),b=S.cards.find(c=>c.id===l.b);if(!a||!b)return'';
+    const ax=a.x+a.w/2,ay=a.y+12,bx=b.x+b.w/2,by=b.y+12,sag=Math.min(90,Math.hypot(bx-ax,by-ay)*.18);
+    const d='M'+ax+' '+ay+'Q'+(ax+bx)/2+' '+((ay+by)/2+sag)+' '+bx+' '+by;
+    return '<g data-i="'+i+'"><path class="sh" d="'+d+'"/><path class="st" style="stroke:'+(l.c||'#b3121a')+'" d="'+d+'"/><path class="hit" d="'+d+'"/></g>'}).join('')}
+svg.addEventListener('click',e=>{const g=e.target.closest('g');if(g&&!document.body.classList.contains('ro')){const i=+g.dataset.i;commit();if(e.shiftKey){S.links[i].c=col;say('Cor do barbante alterada.')}else{S.links.splice(i,1);say('Barbante removido. Shift+clique troca a cor.')}drawStrings();save()}});
+function center(){const v=S.v;return{x:(innerWidth/2-v.x)/v.s,y:(innerHeight/2-v.y)/v.s}}
+function put(c,pt){if(document.body.classList.contains('ro'))return;commit();
+  const p=pt||center();
+  Object.assign(c,{id:uid(),x:p.x-c.w/2+(Math.random()*40-20),y:p.y-80+(Math.random()*40-20),r:+(Math.random()*6-3).toFixed(1),z:++z});
+  if(c.t==='note')c.col=COLORS[Math.random()*COLORS.length|0];
+  S.cards.push(c);renderCards();save()}
+function addNote(text,pt,k){k=k||'note';put({t:k,w:k==='news'?240:k==='file'?250:k==='tag'?170:190,text:text||''},pt)}
+function addImage(file,pt,cid){
+  if(!file)return;const fr=new FileReader();
+  fr.onload=()=>{const im=new Image();
+    im.onload=()=>{const k=Math.min(1,700/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+      cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+      const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+      {const u=cv.toDataURL('image/jpeg',.8),c=cid&&S.cards.find(k=>k.id===cid);if(c&&c.t!=='img'){commit();c.pic=u;renderCards();save()}else put({t:'img',w:230,src:u,text:''},pt)}};
+    im.onerror=()=>say('Não consegui abrir essa imagem.');im.src=fr.result};
+  fr.readAsDataURL(file)}
+/* interação */
+board.addEventListener('pointerdown',e=>{
+  const rt=e.target.closest('.rot');
+  if(rt){const card=rt.parentNode,c=S.cards.find(k=>k.id===card.dataset.id),r=card.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;commit();drag={k:'rot',c,card,cx,cy,a0:Math.atan2(e.clientY-cy,e.clientX-cx),r0:c.r};board.setPointerCapture(e.pointerId);return}
+  if(e.target.closest('.pin,.x,.tb,#strings'))return;
+  const card=document.body.classList.contains('ro')?null:e.target.closest('.card'),v=S.v;
+  if(e.target.isContentEditable)return;
+  if(!card&&linking){linking=null;mark()}
+  if(card){
+    const c=S.cards.find(k=>k.id===card.dataset.id);commit();c.z=++z;card.style.zIndex=c.z;
+    drag=e.target.closest('.rs')?{k:'rs',c,card,sx:e.clientX,ow:c.w}:{k:'card',c,card,sx:e.clientX,sy:e.clientY,ox:c.x,oy:c.y}
+  }else drag={k:'pan',sx:e.clientX,sy:e.clientY,ox:v.x,oy:v.y};
+  board.setPointerCapture(e.pointerId)});
+board.addEventListener('pointermove',e=>{
+  if(!drag)return;const s=S.v.s;
+  if(drag.k==='pan'){S.v.x=drag.ox+e.clientX-drag.sx;S.v.y=drag.oy+e.clientY-drag.sy;applyView()}
+  else if(drag.k==='rot'){const a=(Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)-drag.a0)*180/Math.PI+drag.r0;drag.c.r=e.shiftKey?Math.round(a/15)*15:+a.toFixed(1);pos(drag.card,drag.c)}
+  else if(drag.k==='card'){drag.c.x=drag.ox+(e.clientX-drag.sx)/s;drag.c.y=drag.oy+(e.clientY-drag.sy)/s;pos(drag.card,drag.c);drawStrings()}
+  else{drag.c.w=Math.max(120,drag.ow+(e.clientX-drag.sx)/s);pos(drag.card,drag.c);drawStrings()}});
+const end=()=>{if(drag){const k=drag.k;drag=null;if(k!=='pan')save()}};
+board.addEventListener('pointerup',end);board.addEventListener('pointercancel',end);
+world.addEventListener('click',e=>{
+  const p=e.target.closest('.pin');
+  if(p){const id=p.parentNode.dataset.id;
+    if(!linking){linking=id;mark();say('Agora clique no alfinete de outra carta.')}
+    else if(linking===id){linking=null;mark()}
+    else{const i=S.links.findIndex(l=>(l.a===linking&&l.b===id)||(l.a===id&&l.b===linking));
+      commit();if(i<0)S.links.push({a:linking,b:id,c:col});else S.links.splice(i,1);
+      linking=null;mark();drawStrings();save()}
+    return}
+  const t=e.target.closest('.tb');
+  if(t){if(t.classList.contains('rot'))return;const id=t.parentNode.dataset.id,c=S.cards.find(k=>k.id===id);commit();
+    if(t.classList.contains('dup'))S.cards.push({...c,id:uid(),x:c.x+30,y:c.y+30,z:++z});
+    
+    else c.col=COLORS[(COLORS.indexOf(c.col)+1)%COLORS.length];
+    renderCards();save();return}
+  const x=e.target.closest('.x');
+  if(x){commit();const id=x.parentNode.dataset.id;S.cards=S.cards.filter(c=>c.id!==id);S.links=S.links.filter(l=>l.a!==id&&l.b!==id);renderCards();save()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){linking=null;mark()}
+  if((e.ctrlKey||e.metaKey)&&!e.target.isContentEditable){const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();e.shiftKey?restore(fut,hist):restore(hist,fut)}if(k==='y'){e.preventDefault();restore(fut,hist)}}});
+function zoomAt(cx,cy,f){const v=S.v,ns=Math.min(2.5,Math.max(.25,v.s*f)),k=ns/v.s;v.x=cx-(cx-v.x)*k;v.y=cy-(cy-v.y)*k;v.s=ns;applyView()}
+board.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.1:1/1.1)},{passive:false});
+$('#zi').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1.2);
+$('#zo').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1/1.2);
+$('#zr').onclick=()=>{S.v={x:0,y:0,s:1};applyView();save()};
+/* colar, soltar, botões */
+addEventListener('paste',e=>{
+  if(e.target.isContentEditable&&!(e.clipboardData&&[...e.clipboardData.items].some(i=>i.type.startsWith('image/'))))return;
+  const items=[...(e.clipboardData&&e.clipboardData.items||[])],f=items.find(i=>i.type.startsWith('image/'));
+  if(f){e.preventDefault();const cd=e.target.closest&&e.target.closest('.card');addImage(f.getAsFile(),null,cd&&cd.dataset.id);return}
+  const t=e.clipboardData&&e.clipboardData.getData('text');if(t&&t.trim())addNote(t.trim())});
+board.addEventListener('dragover',e=>e.preventDefault());
+board.addEventListener('drop',e=>{e.preventDefault();const v=S.v;
+  [...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')).forEach((f,i)=>addImage(f,{x:(e.clientX-v.x)/v.s+i*30,y:(e.clientY-v.y)/v.s+i*30},!i&&e.target.closest('.card')?e.target.closest('.card').dataset.id:null))});
+$('#addNote').onclick=()=>addNote('',null,$('#kind').value);
+$('#file').onchange=e=>{[...e.target.files].forEach(f=>addImage(f));e.target.value=''};
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='quadro-investigacao.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();
+  fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!Array.isArray(d.cards)||!Array.isArray(d.links))throw 0;commit();S=d;S.v=S.v||{x:0,y:0,s:1};z=Math.max(1,...S.cards.map(c=>c.z||1));applyView();renderCards();save();say('Quadro importado.')}catch(_){say('Arquivo inválido.')}};
+  fr.readAsText(f);e.target.value=''};
+$('#clr').onclick=()=>{if(S.cards.length&&confirm('Apagar todo o quadro?')){commit();S.cards=[];S.links=[];renderCards();save()}};
+/* desfazer, cores, ajustar, PNG */
+let hist=[],fut=[],col='#b3121a';const srcs={};
+const snap=()=>JSON.stringify({cards:S.cards.map(c=>({...c,src:c.src?1:undefined,pic:c.pic?1:undefined})),links:S.links});
+function commit(){hist.push(snap());if(hist.length>40)hist.shift();fut=[]}
+function restore(a,b){if(!a.length)return say('Nada para desfazer.');b.push(snap());const d=JSON.parse(a.pop());d.cards.forEach(c=>{if(c.src)c.src=srcs[c.id];if(c.pic)c.pic=srcs['p'+c.id]});S.cards=d.cards;S.links=d.links;linking=null;renderCards();save()}
+$('#un').onclick=()=>restore(hist,fut);$('#re').onclick=()=>restore(fut,hist);
+['#b3121a','#111111','#1d4ed8','#e0a800','#1f8f4a','#7c3aed'].forEach(c=>{const b=document.createElement('button');b.className='sw'+(c===col?' on':'');b.style.background=c;b.title='Cor do barbante';b.onclick=()=>{col=c;document.querySelectorAll('.sw').forEach(n=>n.classList.toggle('on',n===b))};$('#sws').appendChild(b)});
+$('#fit').onclick=()=>{if(!S.cards.length)return;const xs=S.cards.flatMap(c=>[c.x,c.x+c.w]),ys=S.cards.flatMap(c=>[c.y,c.y+c.w*1.3]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),s=Math.min(1.5,Math.max(.25,Math.min(innerWidth/(x1-x0+160),(innerHeight-60)/(y1-y0+160))));S.v={s,x:innerWidth/2-(x0+x1)/2*s,y:innerHeight/2+30-(y0+y1)/2*s};applyView();save()};
+$('#png').onclick=async()=>{
+  if(!S.cards.length)return say('O quadro está vazio.');
+  const hs={};world.querySelectorAll('.card').forEach(n=>hs[n.dataset.id]=n.offsetHeight);
+  const M=80,x0=Math.min(...S.cards.map(c=>c.x))-M,y0=Math.min(...S.cards.map(c=>c.y))-M,x1=Math.max(...S.cards.map(c=>c.x+c.w))+M,y1=Math.max(...S.cards.map(c=>c.y+hs[c.id]))+M;
+  const k=Math.min(2,3500/Math.max(x1-x0,y1-y0)),cv=document.createElement('canvas');cv.width=(x1-x0)*k;cv.height=(y1-y0)*k;
+  const g=cv.getContext('2d');g.scale(k,k);g.translate(-x0,-y0);g.fillStyle='#a8794c';g.fillRect(x0,y0,x1-x0,y1-y0);
+  const BG={img:'#faf7ef',news:'#e8e4d8',file:'#fffdf5',tag:'#e9d9b4'};
+  for(const c of S.cards.slice().sort((a,b)=>(a.z||0)-(b.z||0))){
+    const h=hs[c.id];g.save();g.translate(c.x+c.w/2,c.y+h/2);g.rotate(c.r*Math.PI/180);g.translate(-c.w/2,-h/2);
+    g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=14;g.shadowOffsetY=6;g.fillStyle=c.t==='note'?c.col:BG[c.t];g.fillRect(0,0,c.w,h);g.shadowColor='transparent';
+    let ty=c.t==='file'?18:26;
+    if(c.t==='img'){const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=c.src}),iw=c.w-20,ih=iw*im.height/im.width;g.drawImage(im,10,10,iw,ih);ty=ih+36}
+    g.fillStyle='#2a2118';g.font=c.t==='news'?'14px "Special Elite",serif':'22px Caveat,cursive';const lh=c.t==='news'?19:24;
+    for(const p of(c.text||'').split('\n')){let l='';for(const w of p.split(' ')){const t=l?l+' '+w:w;if(g.measureText(t).width>c.w-28&&l){g.fillText(l,14,ty);ty+=lh;l=w}else l=t}g.fillText(l,14,ty);ty+=lh}
+    g.restore()}
+  S.links.forEach(l=>{const a=S.cards.find(c=>c.id===l.a),b=S.cards.find(c=>c.id===l.b);if(!a||!b)return;const ax=a.x+a.w/2,ay=a.y+12,bx=b.x+b.w/2,by=b.y+12,s=Math.min(90,Math.hypot(bx-ax,by-ay)*.18);g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo((ax+bx)/2,(ay+by)/2+s,bx,by);g.strokeStyle=l.c||'#b3121a';g.lineWidth=3;g.stroke()});
+  S.cards.forEach(c=>{g.beginPath();g.arc(c.x+c.w/2,c.y+12,7,0,7);g.fillStyle='#b3121a';g.fill()});
+  cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='quadro-investigacao.png';a.click()})};
+/* quadros compartilhados */
+// COLE AQUI a URL do seu Firebase Realtime Database, sem barra no final. Exemplo: https://meu-projeto-default-rtdb.firebaseio.com
+const DB='https://teste-5cf56-default-rtdb.firebaseio.com';
+const LD=()=>JSON.parse(localStorage.getItem('qi:db')||'{}'),ks=p=>p.split('/').filter(Boolean);
+const api={
+ async get(p){if(DB){const r=await fetch(DB+p+'.json');if(!r.ok)throw 0;return r.json()}return ks(p).reduce((o,k)=>o&&o[k],LD())??null},
+ async put(p,v){if(DB){const r=await fetch(DB+p+'.json',{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0;return}
+  const d=LD(),a=ks(p),l=a.pop();let o=d;a.forEach(k=>o=o[k]=o[k]||{});if(v===null)delete o[l];else o[l]=v;localStorage.setItem('qi:db',JSON.stringify(d))},
+ del(p){return api.put(p,null)}};
+let cur=null,metas={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=x=>Array.isArray(x)?x:Object.values(x||{});
+const mineIds=()=>JSON.parse(localStorage.getItem('qi:mine')||'[]');
+async function home(){
+  cur=null;history.replaceState(null,'',location.pathname+location.search);document.body.classList.add('home');
+  const L=$('#list');L.textContent='Carregando…';
+  try{metas=await api.get('/meta')||{}}catch(e){L.textContent='Não consegui carregar os quadros. Confira a URL do Firebase e as regras do banco.';return}
+  const a=Object.entries(metas).sort((x,y)=>y[1].n-x[1].n);
+  L.innerHTML=a.length?a.map(([id,b])=>'<button class="row" data-id="'+id+'"><b>#'+b.n+'</b><span>'+esc(b.name)+'</span><i>por '+esc(b.author)+' · '+new Date(b.ts).toLocaleDateString('pt-BR')+' · '+(b.cards||0)+' cartas'+(can(b,id)?(isOwn(b,id)?' · seu quadro':' · você edita'):'')+'</i></button>').join(''):'Nenhum quadro ainda. Crie o primeiro!'}
+async function open(id,meta){
+  let d;try{d=await api.get('/data/'+id)}catch(e){return say('Não consegui abrir o quadro.')}
+  cur={id,...meta,mine:can(meta,id)};
+  S={cards:arr(d&&d.cards),links:arr(d&&d.links),v:(d&&d.v)||{x:0,y:0,s:1}};hist=[];fut=[];linking=null;
+  z=Math.max(1,...S.cards.map(c=>c.z||1));
+  document.body.classList.remove('home');document.body.classList.toggle('ro',!cur.mine);document.body.classList.toggle('own',isOwn(meta,id));
+  $('#ttl').textContent='#'+meta.n+' '+meta.name+' · por '+meta.author+(cur.mine?'':' (somente leitura)');
+  history.replaceState(null,'','#q'+id);applyView();renderCards()}
+$('#list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.id,metas[r.dataset.id])};
+$('#back').onclick=home;
+$('#mk').onclick=async()=>{
+  const name=$('#bn').value.trim(),author=me?me.name:'';
+  if(!me)return say('Entre primeiro.');if(!name)return say('Dê um nome ao quadro.');
+  
+  let m;try{m=await api.get('/meta')||{}}catch(e){return say('Falha ao conectar ao banco de dados.')}
+  const n=Math.max(0,...Object.values(m).map(b=>b.n||0))+1,id=uid()+uid(),meta={n,name,author,ok:me.key,ts:Date.now(),cards:0};
+  try{await api.put('/meta/'+id,meta);await api.put('/data/'+id,{cards:[],links:[],v:{x:0,y:0,s:1}})}catch(e){return say('Falha ao criar o quadro.')}
+  localStorage.setItem('qi:mine',JSON.stringify([...mineIds(),id]));$('#bn').value='';open(id,meta)};
+$('#del').onclick=async()=>{if(cur&&cur.mine&&confirm('Excluir este quadro para todos?')){try{await api.del('/meta/'+cur.id);await api.del('/data/'+cur.id);home()}catch(e){say('Falha ao excluir.')}}};
+setInterval(async()=>{if(cur&&!cur.mine&&!document.hidden){try{const d=await api.get('/data/'+cur.id);if(d){S.cards=arr(d.cards);S.links=arr(d.links);renderCards()}}catch(e){}}},20000);
+/* contas por nome */
+let me=null;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const ukey=n=>hex(new TextEncoder().encode(n.trim().toLowerCase()));
+const sha=async t=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+const isOwn=(m,id)=>(!!me&&m.ok===me.key)||(!m.ok&&mineIds().includes(id));
+const can=(m,id)=>isOwn(m,id)||!!(me&&m.eds&&m.eds[me.key]);
+function ui(){$('#lg').hidden=!!me;$('#nw').hidden=!me;$('#who').textContent=me?'Olá, '+me.name:''}
+async function login(name,pass){
+  name=name.trim();if(!name||!pass)return say('Digite seu nome e uma senha.');
+  const key=ukey(name),h=await sha(key+':'+pass);let u;
+  try{u=await api.get('/users/'+key)}catch(e){return say('Falha ao conectar ao banco de dados.')}
+  if(u&&u.h!==h)return say('Senha incorreta para este nome.');
+  if(!u){try{await api.put('/users/'+key,{name,h})}catch(e){return say('Falha ao criar a conta.')};say('Conta criada. Guarde sua senha.')}
+  me={name:u?u.name:name,key};localStorage.setItem('qi:me',JSON.stringify({key,h}));$('#pw').value='';ui();home()}
+$('#in').onclick=()=>login($('#au').value,$('#pw').value);
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#in').click()};
+$('#out').onclick=()=>{me=null;localStorage.removeItem('qi:me');ui();home()};
+$('#share').onclick=async()=>{
+  const eds=cur.eds||{},n=prompt('Quem pode editar agora: '+(Object.values(eds).join(', ')||'ninguém')+'.\nDigite um nome para dar acesso (digite de novo para remover):');
+  if(!n||!n.trim())return;const k=ukey(n);if(k===cur.ok)return say('Esse é o dono do quadro.');
+  try{if(eds[k]){await api.del('/meta/'+cur.id+'/eds/'+k);delete eds[k];say('Acesso removido.')}
+    else{await api.put('/meta/'+cur.id+'/eds/'+k,n.trim());eds[k]=n.trim();say(n.trim()+' agora pode editar este quadro.')}
+    cur.eds=eds}catch(e){say('Falha ao atualizar o acesso.')}};
+async function start(){
+  try{const q=JSON.parse(localStorage.getItem('qi:me')||'null');if(q&&q.h){const u=await api.get('/users/'+q.key);if(u&&u.h===q.h)me={name:u.name,key:q.key}}}catch(e){}
+  ui();
+  $('#mode').textContent=DB?'Todos os quadros são públicos para leitura. Entre com seu nome e senha para criar e editar.':'Modo de teste: os quadros ficam só neste navegador. Configure o Firebase no arquivo para compartilhar com todos.';
+  if(location.hash.startsWith('#q')){try{const id=location.hash.slice(2),m=await api.get('/meta/'+id);if(m)return open(id,m)}catch(e){}}
+  home()}
+applyView();start();
+</script>
+</body>
+</html>
