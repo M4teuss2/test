@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quadro de Investigação</title>
-<link rel="icon" type="image/png" href="favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--wood:#2b1d14;--ink:#f3e6cf;--btn:#4a3424;--btn-h:#6a4a33;color-scheme:light dark}
@@ -217,7 +216,7 @@ world.addEventListener('click',e=>{
 addEventListener('keydown',e=>{if(e.key==='Escape'){linking=null;mark()}
   if(e.key==='Escape')lm.hidden=true;
   if((e.ctrlKey||e.metaKey)&&!typing(e)){const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();e.shiftKey?restore(fut,hist):restore(hist,fut)}if(k==='y'){e.preventDefault();restore(fut,hist)}}});
-function zoomAt(cx,cy,f){const v=S.v,ns=Math.min(2.5,Math.max(.25,v.s*f)),k=ns/v.s;v.x=cx-(cx-v.x)*k;v.y=cy-(cy-v.y)*k;v.s=ns;applyView()}
+function zoomAt(cx,cy,f){const v=S.v,ns=Math.min(8,Math.max(.1,v.s*f)),k=ns/v.s;v.x=cx-(cx-v.x)*k;v.y=cy-(cy-v.y)*k;v.s=ns;applyView()}
 board.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.1:1/1.1)},{passive:false});
 $('#zi').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1.2);
 $('#zo').onclick=()=>zoomAt(innerWidth/2,innerHeight/2,1/1.2);
