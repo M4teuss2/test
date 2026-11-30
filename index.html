@@ -74,7 +74,7 @@ body:not(.own) #del,body:not(.own) #share{display:none!important}
 </head>
 <body class="home">
 <div id="bar">
-  <button class="b" id="back">← Quadros</button><h1 id="ttl">Quadro</h1>
+  <button class="b" id="back">← Quadros</button><h1 id="ttl">Quadro</h1><span id="on" style="font-size:12px;opacity:.85"></span>
   <select class="b" id="kind" title="Tipo de carta"><option value="note">Nota (post-it)</option><option value="news">Recorte de jornal</option><option value="file">Ficha</option><option value="tag">Etiqueta</option></select><button class="b" id="addNote">+ Adicionar</button>
   <label class="b">+ Imagem<input id="file" type="file" accept="image/*" multiple hidden></label>
   <button class="b" id="exp">Exportar</button>
@@ -97,16 +97,17 @@ const KEY='quadro-investigacao-v1',COLORS=['#f7e68a','#f4b6b6','#b8dcf0','#c8e6b
 let S={cards:[],links:[],v:{x:0,y:0,s:1}},z=1,linking=null,drag=null;
 const uid=()=>Math.random().toString(36).slice(2,9);
 function say(m){toast.textContent=m;toast.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>toast.classList.remove('on'),3200)}
-function save(){clearTimeout(save.t);if(!cur||!cur.mine)return;save.t=setTimeout(async()=>{try{await api.put('/data/'+cur.id,S);await api.put('/meta/'+cur.id+'/cards',S.cards.length)}catch(e){say('Não foi possível salvar. Use Exportar para guardar o quadro.')}},800)}
+function save(){flush()}
+let st=0;function saveSoon(){clearTimeout(st);st=setTimeout(flush,250)}
 function applyView(){const v=S.v;world.style.transform='translate('+v.x+'px,'+v.y+'px) scale('+v.s+')';board.style.backgroundPosition=v.x+'px '+v.y+'px';board.style.backgroundSize=(220*v.s)+'px '+(220*v.s)+'px'}
 function pos(d,c){d.style.left=c.x+'px';d.style.top=c.y+'px';d.style.width=c.w+'px';d.style.transform='rotate('+c.r+'deg)';d.style.zIndex=c.z||1}
 function mk(c){
-  const d=document.createElement('div');d.className='card '+c.t+(linking===c.id?' lk':'');d.dataset.id=c.id;pos(d,c);
+  const d=document.createElement('div');d.className='card '+c.t+(linking===c.id?' lk':'');d.dataset.id=c.id;d.dataset.sig=sig(c);pos(d,c);
   d.innerHTML='<div class="pin" title="Ligar com barbante"></div><button class="x" title="Excluir">×</button><button class="tb dup" style="left:-11px" title="Duplicar">⧉</button><button class="tb rot" style="left:17px" title="Segure e arraste para girar (Shift = passos de 15°)">↻</button>'+(c.t==='note'?'<button class="tb cc" style="right:17px" title="Trocar cor">◐</button>':'')+
     (c.t==='img'?'<img alt="" draggable="false"><div class="txt" contenteditable="true" data-ph="Legenda…"></div>':'<div class="txt" contenteditable="true" data-ph="Escreva aqui…"></div>')+'<div class="rs"></div>';
   if(c.t==='img')d.querySelector('img').src=c.src;else if(c.t==='note')d.style.background=c.col;
   if(c.pic&&c.t!=='img'){const p=new Image();p.className='pic';p.draggable=false;p.title='Duplo clique para remover a imagem';p.src=c.pic;p.ondblclick=()=>{commit();delete c.pic;renderCards();save()};d.insertBefore(p,d.querySelector('.txt'))}
-  const t=d.querySelector('.txt');t.textContent=c.text||'';t.oninput=()=>{c.text=t.innerText;save()};t.contentEditable=!document.body.classList.contains('ro');
+  const t=d.querySelector('.txt');t.textContent=c.text||'';t.oninput=()=>{c.text=t.innerText;saveSoon()};t.contentEditable=!document.body.classList.contains('ro');
   return d}
 function renderCards(){S.cards.forEach(c=>{if(c.src)srcs[c.id]=c.src;if(c.pic)srcs['p'+c.id]=c.pic});world.querySelectorAll('.card').forEach(n=>n.remove());S.cards.forEach(c=>world.appendChild(mk(c)));drawStrings();$('#empty').hidden=S.cards.length>0}
 function mark(){world.querySelectorAll('.card').forEach(n=>n.classList.toggle('lk',n.dataset.id===linking))}
@@ -149,9 +150,9 @@ board.addEventListener('pointerdown',e=>{
 board.addEventListener('pointermove',e=>{
   if(!drag)return;const s=S.v.s;
   if(drag.k==='pan'){S.v.x=drag.ox+e.clientX-drag.sx;S.v.y=drag.oy+e.clientY-drag.sy;applyView()}
-  else if(drag.k==='rot'){const a=(Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)-drag.a0)*180/Math.PI+drag.r0;drag.c.r=e.shiftKey?Math.round(a/15)*15:+a.toFixed(1);pos(drag.card,drag.c)}
-  else if(drag.k==='card'){drag.c.x=drag.ox+(e.clientX-drag.sx)/s;drag.c.y=drag.oy+(e.clientY-drag.sy)/s;pos(drag.card,drag.c);drawStrings()}
-  else{drag.c.w=Math.max(120,drag.ow+(e.clientX-drag.sx)/s);pos(drag.card,drag.c);drawStrings()}});
+  else if(drag.k==='rot'){const a=(Math.atan2(e.clientY-drag.cy,e.clientX-drag.cx)-drag.a0)*180/Math.PI+drag.r0;drag.c.r=e.shiftKey?Math.round(a/15)*15:+a.toFixed(1);pos(drag.card,drag.c);live()}
+  else if(drag.k==='card'){drag.c.x=drag.ox+(e.clientX-drag.sx)/s;drag.c.y=drag.oy+(e.clientY-drag.sy)/s;pos(drag.card,drag.c);drawStrings();live()}
+  else{drag.c.w=Math.max(120,drag.ow+(e.clientX-drag.sx)/s);pos(drag.card,drag.c);drawStrings();live()}});
 const end=()=>{if(drag){const k=drag.k;drag=null;if(k!=='pan')save()}};
 board.addEventListener('pointerup',end);board.addEventListener('pointercancel',end);
 world.addEventListener('click',e=>{
@@ -160,7 +161,7 @@ world.addEventListener('click',e=>{
     if(!linking){linking=id;mark();say('Agora clique no alfinete de outra carta.')}
     else if(linking===id){linking=null;mark()}
     else{const i=S.links.findIndex(l=>(l.a===linking&&l.b===id)||(l.a===id&&l.b===linking));
-      commit();if(i<0)S.links.push({a:linking,b:id,c:col});else S.links.splice(i,1);
+      commit();if(i<0)S.links.push({id:uid(),a:linking,b:id,c:col});else S.links.splice(i,1);
       linking=null;mark();drawStrings();save()}
     return}
   const t=e.target.closest('.tb');
@@ -228,25 +229,25 @@ const api={
  async get(p){if(DB){const r=await fetch(DB+p+'.json');if(!r.ok)throw 0;return r.json()}return ks(p).reduce((o,k)=>o&&o[k],LD())??null},
  async put(p,v){if(DB){const r=await fetch(DB+p+'.json',{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw 0;return}
   const d=LD(),a=ks(p),l=a.pop();let o=d;a.forEach(k=>o=o[k]=o[k]||{});if(v===null)delete o[l];else o[l]=v;localStorage.setItem('qi:db',JSON.stringify(d))},
+ async patch(p,v){if(DB){const r=await fetch(DB+p+'.json',{method:'PATCH',body:JSON.stringify(v)});if(!r.ok)throw 0;return}for(const k in v)await api.put(p+'/'+k,v[k])},
  del(p){return api.put(p,null)}};
 let cur=null,metas={};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>Array.isArray(x)?x:Object.values(x||{});
 const mineIds=()=>JSON.parse(localStorage.getItem('qi:mine')||'[]');
 async function home(){
-  cur=null;history.replaceState(null,'',location.pathname+location.search);document.body.classList.add('home');
+  leave();cur=null;history.replaceState(null,'',location.pathname+location.search);document.body.classList.add('home');
   const L=$('#list');L.textContent='Carregando…';
   try{metas=await api.get('/meta')||{}}catch(e){L.textContent='Não consegui carregar os quadros. Confira a URL do Firebase e as regras do banco.';return}
   const a=Object.entries(metas).sort((x,y)=>y[1].n-x[1].n);
   L.innerHTML=a.length?a.map(([id,b])=>'<button class="row" data-id="'+id+'"><b>#'+b.n+'</b><span>'+esc(b.name)+'</span><i>por '+esc(b.author)+' · '+new Date(b.ts).toLocaleDateString('pt-BR')+' · '+(b.cards||0)+' cartas'+(can(b,id)?(isOwn(b,id)?' · seu quadro':' · você edita'):'')+'</i></button>').join(''):'Nenhum quadro ainda. Crie o primeiro!'}
 async function open(id,meta){
-  let d;try{d=await api.get('/data/'+id)}catch(e){return say('Não consegui abrir o quadro.')}
+  await migrate(id);
   cur={id,...meta,mine:can(meta,id)};
-  S={cards:arr(d&&d.cards),links:arr(d&&d.links),v:(d&&d.v)||{x:0,y:0,s:1}};hist=[];fut=[];linking=null;
-  z=Math.max(1,...S.cards.map(c=>c.z||1));
+  S={cards:[],links:[],v:{x:0,y:0,s:1}};hist=[];fut=[];linking=null;fitted=0;cnt=-1;
   document.body.classList.remove('home');document.body.classList.toggle('ro',!cur.mine);document.body.classList.toggle('own',isOwn(meta,id));
   $('#ttl').textContent='#'+meta.n+' '+meta.name+' · por '+meta.author+(cur.mine?'':' (somente leitura)');
-  history.replaceState(null,'','#q'+id);applyView();renderCards()}
+  history.replaceState(null,'','#q'+id);applyView();renderCards();listen(id);beat()}
 $('#list').onclick=e=>{const r=e.target.closest('.row');if(r)open(r.dataset.id,metas[r.dataset.id])};
 $('#back').onclick=home;
 $('#mk').onclick=async()=>{
@@ -255,10 +256,74 @@ $('#mk').onclick=async()=>{
   
   let m;try{m=await api.get('/meta')||{}}catch(e){return say('Falha ao conectar ao banco de dados.')}
   const n=Math.max(0,...Object.values(m).map(b=>b.n||0))+1,id=uid()+uid(),meta={n,name,author,ok:me.key,ts:Date.now(),cards:0};
-  try{await api.put('/meta/'+id,meta);await api.put('/data/'+id,{cards:[],links:[],v:{x:0,y:0,s:1}})}catch(e){return say('Falha ao criar o quadro.')}
+  try{await api.put('/meta/'+id,meta);await api.put('/board/'+id,{cards:{},links:{}})}catch(e){return say('Falha ao criar o quadro.')}
   localStorage.setItem('qi:mine',JSON.stringify([...mineIds(),id]));$('#bn').value='';open(id,meta)};
-$('#del').onclick=async()=>{if(cur&&cur.mine&&confirm('Excluir este quadro para todos?')){try{await api.del('/meta/'+cur.id);await api.del('/data/'+cur.id);home()}catch(e){say('Falha ao excluir.')}}};
-setInterval(async()=>{if(cur&&!cur.mine&&!document.hidden){try{const d=await api.get('/data/'+cur.id);if(d){S.cards=arr(d.cards);S.links=arr(d.links);renderCards()}}catch(e){}}},20000);
+$('#del').onclick=async()=>{if(cur&&cur.mine&&confirm('Excluir este quadro para todos?')){try{await api.del('/meta/'+cur.id);await api.del('/board/'+cur.id);home()}catch(e){say('Falha ao excluir.')}}};
+/* sincronização em tempo real */
+let es=null,M={cards:{},links:{},pres:{}},sh={},shl={},gone=new Set(),goneL=new Set(),sid=uid(),fitted=0,cnt=-1,lv=0;
+const W=(f,...a)=>api[f](...a).catch(()=>say('Falha ao sincronizar. Verifique a conexão.'));
+const live=()=>{if(!lv)lv=setTimeout(()=>{lv=0;flush()},120)};
+const sig=c=>(c.t==='note'?c.col:'')+'|'+(c.pic?c.pic.length:0)+'|'+(c.src?c.src.length:0);
+async function migrate(id){
+  if(!DB)return;
+  try{const k=await(await fetch(DB+'/data/'+id+'.json?shallow=true')).json();if(!k)return;
+    const d=await api.get('/data/'+id),cs={},ls={};arr(d.cards).forEach(c=>cs[c.id]=c);arr(d.links).forEach(l=>{l.id=l.id||uid();ls[l.id]=l});
+    await api.put('/board/'+id,{cards:cs,links:ls});await api.del('/data/'+id)}catch(e){}}
+function norm(){M=M||{};M.cards=M.cards||{};M.links=M.links||{};M.pres=M.pres||{}}
+function applyM(type,path,data){
+  const p=path.split('/').filter(Boolean);
+  if(!p.length){if(type==='put')M=data||{};else for(const k in data)data[k]===null?delete M[k]:M[k]=data[k]}
+  else{let o=M;for(let i=0;i<p.length-1;i++)o=o[p[i]]=o[p[i]]||{};const l=p[p.length-1];
+    if(type==='put'){if(data===null)delete o[l];else o[l]=data}
+    else{const t=o[l]=o[l]||{};for(const k in data)data[k]===null?delete t[k]:t[k]=data[k]}}
+  norm()}
+function stop(){if(es){es.close();es=null}}
+function listen(id){
+  stop();M={};norm();sh={};shl={};gone.clear();goneL.clear();
+  if(!DB){api.get('/board/'+id).then(d=>{M=d||{};norm();reconcile()});return}
+  es=new EventSource(DB+'/board/'+id+'.json');
+  ['put','patch'].forEach(t=>es.addEventListener(t,e=>{const m=JSON.parse(e.data);applyM(t,m.path,m.data);reconcile()}))}
+function leave(){stop();if(cur&&DB)fetch(DB+'/board/'+cur.id+'/pres/'+sid+'.json',{method:'DELETE',keepalive:true}).catch(()=>{})}
+addEventListener('pagehide',leave);
+function reconcile(){
+  const af=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.card'),ids=new Set(Object.keys(M.cards));
+  gone.forEach(i=>{if(!ids.has(i))gone.delete(i)});
+  S.cards=S.cards.filter(c=>ids.has(c.id)||(!sh[c.id]&&!gone.has(c.id)));
+  ids.forEach(id=>{if(gone.has(id))return;const m=M.cards[id];let c=S.cards.find(k=>k.id===id);
+    if(!c){c={id};S.cards.push(c)}
+    if((drag&&drag.c===c)||(af&&af.dataset.id===id))return;
+    Object.keys(c).forEach(k=>{if(k!=='id'&&!(k in m))delete c[k]});Object.assign(c,m);c.id=id;sh[id]={...c}});
+  goneL.forEach(i=>{if(!M.links[i])goneL.delete(i)});
+  const keep=S.links.filter(l=>l.id&&!shl[l.id]);
+  S.links=Object.entries(M.links).filter(([i])=>!goneL.has(i)).map(([i,l])=>{const o={...l,id:i};shl[i]=JSON.stringify(o);return o}).concat(keep);
+  z=Math.max(z,...S.cards.map(c=>c.z||1));
+  if(!fitted&&S.cards.length){fitted=1;$('#fit').onclick()}
+  syncDom();showPres()}
+function syncDom(){
+  const ids=new Set(S.cards.map(c=>c.id)),els={};
+  world.querySelectorAll('.card').forEach(n=>{if(ids.has(n.dataset.id))els[n.dataset.id]=n;else n.remove()});
+  const af=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.card');
+  S.cards.forEach(c=>{const n=els[c.id];
+    if(!n){world.appendChild(mk(c));return}
+    if(drag&&drag.c===c)return;
+    if(af===n){pos(n,c);return}
+    if(n.dataset.sig!==sig(c))n.replaceWith(mk(c));
+    else{pos(n,c);const t=n.querySelector('.txt');if(t.innerText!==(c.text||''))t.textContent=c.text||''}});
+  drawStrings();$('#empty').hidden=S.cards.length>0}
+function flush(){
+  if(!cur||!cur.mine)return;
+  const B='/board/'+cur.id,ids=new Set(S.cards.map(c=>c.id));
+  S.cards.forEach(c=>{const o=sh[c.id];gone.delete(c.id);
+    if(!o){W('put',B+'/cards/'+c.id,c);sh[c.id]={...c};return}
+    const d={};let ch=0;new Set([...Object.keys(c),...Object.keys(o)]).forEach(k=>{if(k!=='id'&&c[k]!==o[k]){d[k]=c[k]===undefined?null:c[k];ch=1}});
+    if(ch){W('patch',B+'/cards/'+c.id,d);sh[c.id]={...c}}});
+  Object.keys(sh).forEach(id=>{if(!ids.has(id)){W('del',B+'/cards/'+id);delete sh[id];gone.add(id)}});
+  S.links.forEach(l=>{if(!l.id)l.id=uid();const j=JSON.stringify(l);if(shl[l.id]!==j){W('put',B+'/links/'+l.id,l);shl[l.id]=j;goneL.delete(l.id)}});
+  Object.keys(shl).forEach(id=>{if(!S.links.some(l=>l.id===id)){W('del',B+'/links/'+id);delete shl[id];goneL.add(id)}});
+  if(cnt!==S.cards.length){cnt=S.cards.length;W('put','/meta/'+cur.id+'/cards',cnt)}}
+function showPres(){if(!cur)return;const n=[...new Set(Object.entries(M.pres||{}).filter(([k,p])=>k!==sid&&Date.now()-p.t<60000).map(([k,p])=>p.n))];$('#on').textContent=n.length?'● online: '+n.join(', '):''}
+function beat(){if(cur)W('put','/board/'+cur.id+'/pres/'+sid,{n:me?me.name:'Visitante',t:Date.now()})}
+setInterval(()=>{beat();showPres()},15000);
 /* contas por nome */
 let me=null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
